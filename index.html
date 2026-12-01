@@ -2,10 +2,12 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
+
   <meta
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   >
+
   <title>浸水深AR体験版</title>
 
   <style>
@@ -42,7 +44,10 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 28px;
+      padding:
+        max(28px, env(safe-area-inset-top))
+        28px
+        max(28px, env(safe-area-inset-bottom));
       color: white;
       text-align: center;
       background: linear-gradient(160deg, #123964, #07182b);
@@ -71,6 +76,17 @@
       cursor: pointer;
     }
 
+    #startButton:disabled {
+      opacity: 0.65;
+    }
+
+    #errorMessage {
+      margin-top: 18px;
+      color: #ffd2d2;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
     #overlay {
       position: fixed;
       inset: 0;
@@ -81,28 +97,52 @@
 
     #demoLabel {
       position: absolute;
-      top: max(18px, env(safe-area-inset-top));
+      top: max(14px, env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
       width: max-content;
-      max-width: calc(100% - 32px);
-      padding: 8px 14px;
+      max-width: calc(100% - 24px);
+      padding: 7px 12px;
       border-radius: 20px;
       color: white;
-      background: rgba(0, 0, 0, 0.65);
-      font-size: 14px;
+      background: rgba(0, 0, 0, 0.7);
+      font-size: 13px;
       font-weight: bold;
+      text-align: center;
+    }
+
+    #locationBox {
+      position: absolute;
+      top: max(56px, calc(env(safe-area-inset-top) + 42px));
+      right: 12px;
+      left: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      color: white;
+      background: rgba(0, 0, 0, 0.68);
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: left;
+    }
+
+    #locationStatus {
+      font-weight: bold;
+    }
+
+    #coordinates {
+      display: none;
+      margin-top: 4px;
     }
 
     #depthLabel {
       position: absolute;
-      top: 42%;
+      top: 48%;
       left: 50%;
       transform: translate(-50%, -100%);
       padding: 10px 16px;
       border-radius: 10px;
       color: white;
-      background: rgba(0, 75, 145, 0.85);
+      background: rgba(0, 75, 145, 0.88);
       font-size: 22px;
       font-weight: bold;
       white-space: nowrap;
@@ -110,7 +150,7 @@
 
     #waterLine {
       position: absolute;
-      top: 42%;
+      top: 48%;
       left: 0;
       width: 100%;
       border-top: 6px solid #19a7ff;
@@ -119,10 +159,10 @@
 
     #waterArea {
       position: absolute;
-      top: 42%;
+      top: 48%;
+      right: 0;
       bottom: 0;
       left: 0;
-      width: 100%;
       background: rgba(0, 128, 255, 0.22);
     }
 
@@ -134,17 +174,10 @@
       padding: 10px;
       border-radius: 10px;
       color: white;
-      background: rgba(0, 0, 0, 0.68);
-      font-size: 13px;
+      background: rgba(0, 0, 0, 0.7);
+      font-size: 12px;
       line-height: 1.5;
       text-align: center;
-    }
-
-    #errorMessage {
-      margin-top: 18px;
-      color: #ffd2d2;
-      font-size: 14px;
-      line-height: 1.5;
     }
   </style>
 </head>
@@ -154,34 +187,87 @@
 
   <main id="startScreen">
     <h1>浸水深AR体験版</h1>
+
     <p>
-      スマートフォンのカメラ映像に、仮の浸水深を重ねて表示します。
-      この画面の表示は実際の浸水予測ではありません。
+      カメラと現在地を使用して、浸水深を体験表示します。
+      現在の浸水深はまだデモ値です。
     </p>
 
     <button id="startButton" type="button">
-      カメラを開始
+      カメラと現在地を開始
     </button>
 
     <div id="errorMessage"></div>
   </main>
 
   <section id="overlay">
-    <div id="demoLabel">デモ表示・実際の予測値ではありません</div>
-    <div id="depthLabel">想定浸水深 2.0m</div>
+    <div id="demoLabel">
+      デモ表示・実際の予測値ではありません
+    </div>
+
+    <div id="locationBox">
+      <div id="locationStatus">
+        現在地を取得しています…
+      </div>
+
+      <div id="coordinates">
+        <div>
+          緯度：<span id="latitude">--</span>
+        </div>
+
+        <div>
+          経度：<span id="longitude">--</span>
+        </div>
+
+        <div>
+          位置精度：約<span id="accuracy">--</span>m
+        </div>
+      </div>
+    </div>
+
+    <div id="depthLabel">
+      デモ浸水深 2.0m
+    </div>
+
     <div id="waterLine"></div>
     <div id="waterArea"></div>
+
     <div id="notice">
-      この水位線は画面上の演出です。現実空間の高さを測定したものではありません。
+      現在の浸水深は固定のデモ値です。
+      ハザードマップとはまだ連動していません。
     </div>
   </section>
 
   <script>
-    const startButton = document.getElementById("startButton");
-    const startScreen = document.getElementById("startScreen");
-    const camera = document.getElementById("camera");
-    const overlay = document.getElementById("overlay");
-    const errorMessage = document.getElementById("errorMessage");
+    const startButton =
+      document.getElementById("startButton");
+
+    const startScreen =
+      document.getElementById("startScreen");
+
+    const camera =
+      document.getElementById("camera");
+
+    const overlay =
+      document.getElementById("overlay");
+
+    const errorMessage =
+      document.getElementById("errorMessage");
+
+    const locationStatus =
+      document.getElementById("locationStatus");
+
+    const coordinates =
+      document.getElementById("coordinates");
+
+    const latitude =
+      document.getElementById("latitude");
+
+    const longitude =
+      document.getElementById("longitude");
+
+    const accuracy =
+      document.getElementById("accuracy");
 
     startButton.addEventListener("click", async () => {
       errorMessage.textContent = "";
@@ -189,29 +275,121 @@
       startButton.textContent = "起動しています…";
 
       try {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error("このブラウザはカメラ表示に対応していません。");
-        }
+        await startCamera();
 
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: {
-            facingMode: { ideal: "environment" }
-          }
-        });
-
-        camera.srcObject = stream;
         camera.style.display = "block";
         overlay.style.display = "block";
         startScreen.style.display = "none";
+
+        startLocation();
       } catch (error) {
         console.error(error);
+
         startButton.disabled = false;
         startButton.textContent = "もう一度試す";
+
         errorMessage.textContent =
-          "カメラを開始できませんでした。Safariのカメラ権限を確認してください。";
+          "カメラを開始できませんでした。" +
+          "Safariのカメラ権限を確認してください。";
       }
     });
+
+    async function startCamera() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error(
+          "このブラウザはカメラ表示に対応していません。"
+        );
+      }
+
+      const stream =
+        await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: {
+              ideal: "environment"
+            }
+          }
+        });
+
+      camera.srcObject = stream;
+    }
+
+    function startLocation() {
+      if (!navigator.geolocation) {
+        locationStatus.textContent =
+          "このブラウザは現在地取得に対応していません。";
+
+        return;
+      }
+
+      locationStatus.textContent =
+        "現在地を取得しています…";
+
+      navigator.geolocation.getCurrentPosition(
+        showLocation,
+        showLocationError,
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 0
+        }
+      );
+    }
+
+    function showLocation(position) {
+      const currentLatitude =
+        position.coords.latitude;
+
+      const currentLongitude =
+        position.coords.longitude;
+
+      const currentAccuracy =
+        position.coords.accuracy;
+
+      latitude.textContent =
+        currentLatitude.toFixed(6);
+
+      longitude.textContent =
+        currentLongitude.toFixed(6);
+
+      accuracy.textContent =
+        Math.round(currentAccuracy);
+
+      coordinates.style.display = "block";
+
+      if (currentAccuracy <= 30) {
+        locationStatus.textContent =
+          "現在地を取得しました";
+      } else {
+        locationStatus.textContent =
+          "現在地を取得しました（誤差が大きい可能性があります）";
+      }
+    }
+
+    function showLocationError(error) {
+      coordinates.style.display = "none";
+
+      switch (error.code) {
+        case error.PERMISSION_DENIED:
+          locationStatus.textContent =
+            "位置情報の使用が許可されていません。";
+          break;
+
+        case error.POSITION_UNAVAILABLE:
+          locationStatus.textContent =
+            "現在地を取得できませんでした。";
+          break;
+
+        case error.TIMEOUT:
+          locationStatus.textContent =
+            "現在地の取得がタイムアウトしました。";
+          break;
+
+        default:
+          locationStatus.textContent =
+            "現在地の取得中にエラーが発生しました。";
+      }
+    }
   </script>
 </body>
 </html>
