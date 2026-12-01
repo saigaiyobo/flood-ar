@@ -23,8 +23,15 @@
       overflow: hidden;
       background: #10233d;
       font-family:
-        -apple-system, BlinkMacSystemFont, "Helvetica Neue",
-        "Yu Gothic", sans-serif;
+        -apple-system,
+        BlinkMacSystemFont,
+        "Helvetica Neue",
+        "Yu Gothic",
+        sans-serif;
+    }
+
+    button {
+      font-family: inherit;
     }
 
     #camera {
@@ -97,32 +104,31 @@
 
     #demoLabel {
       position: absolute;
-      top: max(14px, env(safe-area-inset-top));
+      top: max(10px, env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
       width: max-content;
       max-width: calc(100% - 24px);
-      padding: 7px 12px;
+      padding: 6px 12px;
       border-radius: 20px;
       color: white;
-      background: rgba(0, 0, 0, 0.7);
-      font-size: 13px;
+      background: rgba(0, 0, 0, 0.72);
+      font-size: 12px;
       font-weight: bold;
       text-align: center;
     }
 
     #locationBox {
       position: absolute;
-      top: max(56px, calc(env(safe-area-inset-top) + 42px));
+      top: max(48px, calc(env(safe-area-inset-top) + 38px));
       right: 12px;
       left: 12px;
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
       color: white;
-      background: rgba(0, 0, 0, 0.68);
-      font-size: 13px;
-      line-height: 1.6;
-      text-align: left;
+      background: rgba(0, 0, 0, 0.7);
+      font-size: 12px;
+      line-height: 1.5;
     }
 
     #locationStatus {
@@ -131,27 +137,37 @@
 
     #coordinates {
       display: none;
-      margin-top: 4px;
+      margin-top: 3px;
     }
 
     #depthLabel {
       position: absolute;
-      top: 48%;
+      top: 44%;
       left: 50%;
+      z-index: 4;
       transform: translate(-50%, -100%);
-      padding: 10px 16px;
+      padding: 9px 14px;
       border-radius: 10px;
       color: white;
-      background: rgba(0, 75, 145, 0.88);
-      font-size: 22px;
+      background: rgba(0, 75, 145, 0.9);
+      font-size: 20px;
       font-weight: bold;
       white-space: nowrap;
     }
 
+    #modeLabel {
+      display: block;
+      margin-top: 3px;
+      font-size: 11px;
+      font-weight: normal;
+      text-align: center;
+    }
+
     #waterLine {
       position: absolute;
-      top: 48%;
+      top: 44%;
       left: 0;
+      z-index: 3;
       width: 100%;
       border-top: 6px solid #19a7ff;
       box-shadow: 0 0 12px rgba(0, 132, 255, 0.9);
@@ -159,24 +175,79 @@
 
     #waterArea {
       position: absolute;
-      top: 48%;
+      top: 44%;
       right: 0;
       bottom: 0;
       left: 0;
+      z-index: 2;
       background: rgba(0, 128, 255, 0.22);
     }
 
-    #notice {
+    #controlPanel {
       position: absolute;
       right: 12px;
       bottom: max(14px, env(safe-area-inset-bottom));
       left: 12px;
-      padding: 10px;
-      border-radius: 10px;
+      z-index: 5;
+      padding: 12px;
+      border-radius: 14px;
       color: white;
-      background: rgba(0, 0, 0, 0.7);
+      background: rgba(0, 0, 0, 0.78);
+      pointer-events: auto;
+    }
+
+    #automaticValue {
+      margin-bottom: 8px;
       font-size: 12px;
       line-height: 1.5;
+      text-align: center;
+    }
+
+    #depthControls {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .depthButton {
+      min-height: 44px;
+      padding: 9px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 10px;
+      color: white;
+      background: #0878d1;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #currentDepth {
+      min-width: 76px;
+      font-size: 22px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    #resetButton {
+      width: 100%;
+      min-height: 40px;
+      margin-top: 9px;
+      padding: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 9px;
+      color: white;
+      background: rgba(255, 255, 255, 0.14);
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #notice {
+      margin: 9px 0 0;
+      color: #e4e4e4;
+      font-size: 11px;
+      line-height: 1.4;
       text-align: center;
     }
   </style>
@@ -190,7 +261,7 @@
 
     <p>
       カメラと現在地を使用して、浸水深を体験表示します。
-      現在の浸水深はまだデモ値です。
+      現在の自動水位は、動作確認用のテスト値です。
     </p>
 
     <button id="startButton" type="button">
@@ -226,15 +297,50 @@
     </div>
 
     <div id="depthLabel">
-      デモ浸水深 2.0m
+      浸水深 <span id="depthLabelValue">2.0</span>m
+      <span id="modeLabel">自動値・現在はテスト値</span>
     </div>
 
     <div id="waterLine"></div>
     <div id="waterArea"></div>
 
-    <div id="notice">
-      現在の浸水深は固定のデモ値です。
-      ハザードマップとはまだ連動していません。
+    <div id="controlPanel">
+      <div id="automaticValue">
+        ハザードマップの自動値：
+        <strong><span id="autoDepthValue">2.0</span>m</strong>
+        （現在はテスト値）
+      </div>
+
+      <div id="depthControls">
+        <button
+          id="decreaseButton"
+          class="depthButton"
+          type="button"
+        >
+          －0.1m
+        </button>
+
+        <div id="currentDepth">
+          <span id="currentDepthValue">2.0</span>m
+        </div>
+
+        <button
+          id="increaseButton"
+          class="depthButton"
+          type="button"
+        >
+          ＋0.1m
+        </button>
+      </div>
+
+      <button id="resetButton" type="button">
+        自動値に戻す
+      </button>
+
+      <p id="notice">
+        水位線は画面上の簡易表示です。
+        カメラの高さや傾きは、まだ反映していません。
+      </p>
     </div>
   </section>
 
@@ -269,6 +375,50 @@
     const accuracy =
       document.getElementById("accuracy");
 
+    const depthLabelValue =
+      document.getElementById("depthLabelValue");
+
+    const modeLabel =
+      document.getElementById("modeLabel");
+
+    const autoDepthValue =
+      document.getElementById("autoDepthValue");
+
+    const currentDepthValue =
+      document.getElementById("currentDepthValue");
+
+    const decreaseButton =
+      document.getElementById("decreaseButton");
+
+    const increaseButton =
+      document.getElementById("increaseButton");
+
+    const resetButton =
+      document.getElementById("resetButton");
+
+    const waterLine =
+      document.getElementById("waterLine");
+
+    const waterArea =
+      document.getElementById("waterArea");
+
+    /*
+      現在の自動値はテスト用の2.0mです。
+      ハザードマップ接続後は、この値を書き換えます。
+    */
+    let automaticDepth = 2.0;
+
+    /*
+      実際に画面へ表示する水位です。
+    */
+    let displayedDepth = automaticDepth;
+
+    /*
+      false：自動表示
+      true ：手動変更中
+    */
+    let manualMode = false;
+
     startButton.addEventListener("click", async () => {
       errorMessage.textContent = "";
       startButton.disabled = true;
@@ -281,6 +431,7 @@
         overlay.style.display = "block";
         startScreen.style.display = "none";
 
+        updateDepthDisplay();
         startLocation();
       } catch (error) {
         console.error(error);
@@ -292,6 +443,34 @@
           "カメラを開始できませんでした。" +
           "Safariのカメラ権限を確認してください。";
       }
+    });
+
+    decreaseButton.addEventListener("click", () => {
+      displayedDepth =
+        Math.max(0, displayedDepth - 0.1);
+
+      displayedDepth =
+        Math.round(displayedDepth * 10) / 10;
+
+      manualMode = true;
+      updateDepthDisplay();
+    });
+
+    increaseButton.addEventListener("click", () => {
+      displayedDepth =
+        Math.min(5, displayedDepth + 0.1);
+
+      displayedDepth =
+        Math.round(displayedDepth * 10) / 10;
+
+      manualMode = true;
+      updateDepthDisplay();
+    });
+
+    resetButton.addEventListener("click", () => {
+      displayedDepth = automaticDepth;
+      manualMode = false;
+      updateDepthDisplay();
     });
 
     async function startCamera() {
@@ -362,7 +541,8 @@
           "現在地を取得しました";
       } else {
         locationStatus.textContent =
-          "現在地を取得しました（誤差が大きい可能性があります）";
+          "現在地を取得しました" +
+          "（誤差が大きい可能性があります）";
       }
     }
 
@@ -389,6 +569,68 @@
           locationStatus.textContent =
             "現在地の取得中にエラーが発生しました。";
       }
+    }
+
+    function updateDepthDisplay() {
+      const formattedDepth =
+        displayedDepth.toFixed(1);
+
+      depthLabelValue.textContent =
+        formattedDepth;
+
+      currentDepthValue.textContent =
+        formattedDepth;
+
+      autoDepthValue.textContent =
+        automaticDepth.toFixed(1);
+
+      if (manualMode) {
+        modeLabel.textContent =
+          "手動設定";
+
+        modeLabel.style.color =
+          "#fff4a8";
+      } else {
+        modeLabel.textContent =
+          "自動値・現在はテスト値";
+
+        modeLabel.style.color =
+          "white";
+      }
+
+      updateWaterLinePosition();
+    }
+
+    function updateWaterLinePosition() {
+      /*
+        表示確認用の簡易計算です。
+
+        0m  ：画面下部寄り
+        5m  ：画面上部寄り
+
+        カメラの高さや角度は、
+        現段階では反映していません。
+      */
+
+      const minimumTop = 22;
+      const maximumTop = 66;
+
+      const limitedDepth =
+        Math.min(5, Math.max(0, displayedDepth));
+
+      const lineTop =
+        maximumTop -
+        (limitedDepth / 5) *
+        (maximumTop - minimumTop);
+
+      waterLine.style.top =
+        lineTop + "%";
+
+      waterArea.style.top =
+        lineTop + "%";
+
+      depthLabel.style.top =
+        lineTop + "%";
     }
   </script>
 </body>
