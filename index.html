@@ -305,11 +305,18 @@
     <div id="waterArea"></div>
 
     <div id="controlPanel">
-      <div id="automaticValue">
-        ハザードマップの自動値：
-        <strong><span id="autoDepthValue">2.0</span>m</strong>
-        （現在はテスト値）
-      </div>
+     <div id="automaticValue">
+  <div id="hazardStatus">
+    現在地取得後に、洪水浸水深を取得します
+  </div>
+
+  <div id="hazardResult" style="display: none;">
+    想定最大規模の最大浸水深：
+    <strong>
+      <span id="autoDepthValue">--</span>m
+    </strong>
+  </div>
+</div>
 
       <div id="depthControls">
         <button
@@ -337,9 +344,10 @@
         自動値に戻す
       </button>
 
-      <p id="notice">
-        水位線は画面上の簡易表示です。
-        カメラの高さや傾きは、まだ反映していません。
+       <p id="notice">
+  浸水深は国土地理院「浸水ナビ」から取得します。
+  水位線は画面上の簡易表示であり、
+  現実空間の正確な高さを示すものではありません。
       </p>
     </div>
   </section>
@@ -382,7 +390,13 @@
       document.getElementById("modeLabel");
 
     const autoDepthValue =
-      document.getElementById("autoDepthValue");
+  document.getElementById("autoDepthValue");
+
+const hazardStatus =
+  document.getElementById("hazardStatus");
+
+const hazardResult =
+  document.getElementById("hazardResult");
 
     const currentDepthValue =
       document.getElementById("currentDepthValue");
@@ -406,12 +420,12 @@
       現在の自動値はテスト用の2.0mです。
       ハザードマップ接続後は、この値を書き換えます。
     */
-    let automaticDepth = 2.0;
+    let automaticDepth = null;
 
     /*
       実際に画面へ表示する水位です。
     */
-    let displayedDepth = automaticDepth;
+    let displayedDepth = 0.0;
 
     /*
       false：自動表示
@@ -458,7 +472,7 @@
 
     increaseButton.addEventListener("click", () => {
       displayedDepth =
-        Math.min(5, displayedDepth + 0.1);
+       Math.min(20, displayedDepth + 0.1);
 
       displayedDepth =
         Math.round(displayedDepth * 10) / 10;
@@ -467,11 +481,18 @@
       updateDepthDisplay();
     });
 
-    resetButton.addEventListener("click", () => {
-      displayedDepth = automaticDepth;
-      manualMode = false;
-      updateDepthDisplay();
-    });
+ resetButton.addEventListener("click", () => {
+  if (automaticDepth === null) {
+    modeLabel.textContent =
+      "戻せる自動値がありません";
+
+    return;
+  }
+
+  displayedDepth = automaticDepth;
+  manualMode = false;
+  updateDepthDisplay();
+});
 
     async function startCamera() {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -515,36 +536,41 @@
       );
     }
 
-    function showLocation(position) {
-      const currentLatitude =
-        position.coords.latitude;
+ async function showLocation(position) {
+  const currentLatitude =
+    position.coords.latitude;
 
-      const currentLongitude =
-        position.coords.longitude;
+  const currentLongitude =
+    position.coords.longitude;
 
-      const currentAccuracy =
-        position.coords.accuracy;
+  const currentAccuracy =
+    position.coords.accuracy;
 
-      latitude.textContent =
-        currentLatitude.toFixed(6);
+  latitude.textContent =
+    currentLatitude.toFixed(6);
 
-      longitude.textContent =
-        currentLongitude.toFixed(6);
+  longitude.textContent =
+    currentLongitude.toFixed(6);
 
-      accuracy.textContent =
-        Math.round(currentAccuracy);
+  accuracy.textContent =
+    Math.round(currentAccuracy);
 
-      coordinates.style.display = "block";
+  coordinates.style.display = "block";
 
-      if (currentAccuracy <= 30) {
-        locationStatus.textContent =
-          "現在地を取得しました";
-      } else {
-        locationStatus.textContent =
-          "現在地を取得しました" +
-          "（誤差が大きい可能性があります）";
-      }
-    }
+  if (currentAccuracy <= 30) {
+    locationStatus.textContent =
+      "現在地を取得しました";
+  } else {
+    locationStatus.textContent =
+      "現在地を取得しました" +
+      "（位置の誤差が大きい可能性があります）";
+  }
+
+  await getHazardDepth(
+    currentLatitude,
+    currentLongitude
+  );
+}
 
     function showLocationError(error) {
       coordinates.style.display = "none";
@@ -570,7 +596,118 @@
             "現在地の取得中にエラーが発生しました。";
       }
     }
+async function getHazardDepth(lat, lon) {
+  hazardStatus.textContent =
+    "洪水浸水深を取得しています…";
 
+  hazardResult.style.display = "none";
+
+  const apiUrl =
+    "https://suiboumap.gsi.go.jp/" +
+    "shinsuimap/Api/Public/GetMaxDepth" +
+    "?lon=" + encodeURIComponent(lon) +
+    "&lat=" + encodeURIComponent(lat) +
+    "&CSVScale=0";
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: "GET",
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        "API応答エラー：" + response.status
+      );
+    }
+
+    const data = await response.json();
+
+    const depths = extractDepths(data);
+
+    if (depths.length === 0) {
+      automaticDepth = null;
+
+      hazardStatus.textContent =
+        "この地点では浸水深を取得できませんでした";
+
+      hazardResult.style.display = "none";
+
+      modeLabel.textContent =
+        "自動値なし・手動設定できます";
+
+      return;
+    }
+
+    const maximumDepth =
+      Math.max(...depths);
+
+    automaticDepth =
+      Math.round(maximumDepth * 100) / 100;
+
+    hazardStatus.textContent =
+      "現在地の洪水浸水深を取得しました";
+
+    hazardResult.style.display = "block";
+
+    autoDepthValue.textContent =
+      automaticDepth.toFixed(2);
+
+    if (!manualMode) {
+      displayedDepth = automaticDepth;
+      updateDepthDisplay();
+    }
+  } catch (error) {
+    console.error(
+      "浸水深取得エラー",
+      error
+    );
+
+    automaticDepth = null;
+
+    hazardStatus.textContent =
+      "浸水深を取得できませんでした。" +
+      "通信またはAPI接続を確認してください。";
+
+    hazardResult.style.display = "none";
+
+    modeLabel.textContent =
+      "自動取得エラー・手動設定できます";
+  }
+}
+
+function extractDepths(data) {
+  if (
+    data === null ||
+    data === undefined ||
+    data === 1 ||
+    data === "1"
+  ) {
+    return [];
+  }
+
+  const items =
+    Array.isArray(data) ? data : [data];
+
+  return items
+    .filter((item) => {
+      return (
+        item &&
+        typeof item === "object" &&
+        item.Depth !== undefined &&
+        item.Depth !== null
+      );
+    })
+    .map((item) => {
+      return Number(item.Depth);
+    })
+    .filter((depth) => {
+      return (
+        Number.isFinite(depth) &&
+        depth >= 0
+      );
+    });
+}
     function updateDepthDisplay() {
       const formattedDepth =
         displayedDepth.toFixed(1);
@@ -581,8 +718,10 @@
       currentDepthValue.textContent =
         formattedDepth;
 
-      autoDepthValue.textContent =
-        automaticDepth.toFixed(1);
+    if (automaticDepth !== null) {
+  autoDepthValue.textContent =
+    automaticDepth.toFixed(2);
+}
 
       if (manualMode) {
         modeLabel.textContent =
@@ -590,13 +729,13 @@
 
         modeLabel.style.color =
           "#fff4a8";
-      } else {
-        modeLabel.textContent =
-          "自動値・現在はテスト値";
+    } else {
+  modeLabel.textContent =
+    "ハザードデータによる自動値";
 
-        modeLabel.style.color =
-          "white";
-      }
+  modeLabel.style.color =
+    "white";
+}
 
       updateWaterLinePosition();
     }
@@ -616,12 +755,20 @@
       const maximumTop = 66;
 
       const limitedDepth =
-        Math.min(5, Math.max(0, displayedDepth));
+Math.min(20, Math.max(0, displayedDepth));
 
-      const lineTop =
-        maximumTop -
-        (limitedDepth / 5) *
-        (maximumTop - minimumTop);
+     const displayScaleMaximum = 5;
+
+const depthForScreen =
+  Math.min(
+    displayScaleMaximum,
+    limitedDepth
+  );
+
+const lineTop =
+  maximumTop -
+  (depthForScreen / displayScaleMaximum) *
+  (maximumTop - minimumTop);
 
       waterLine.style.top =
         lineTop + "%";
