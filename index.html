@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  >
+  <title>浸水深AR体験版</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #10233d;
+      font-family:
+        -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+        "Yu Gothic", sans-serif;
+    }
+
+    #camera {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    #startScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 28px;
+      color: white;
+      text-align: center;
+      background: linear-gradient(160deg, #123964, #07182b);
+    }
+
+    #startScreen h1 {
+      margin: 0 0 16px;
+      font-size: 28px;
+    }
+
+    #startScreen p {
+      max-width: 430px;
+      margin: 0 0 24px;
+      line-height: 1.7;
+    }
+
+    #startButton {
+      width: min(320px, 100%);
+      padding: 16px 24px;
+      border: 0;
+      border-radius: 14px;
+      color: white;
+      background: #0878d1;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: none;
+      pointer-events: none;
+    }
+
+    #demoLabel {
+      position: absolute;
+      top: max(18px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100% - 32px);
+      padding: 8px 14px;
+      border-radius: 20px;
+      color: white;
+      background: rgba(0, 0, 0, 0.65);
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    #depthLabel {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -100%);
+      padding: 10px 16px;
+      border-radius: 10px;
+      color: white;
+      background: rgba(0, 75, 145, 0.85);
+      font-size: 22px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    #waterLine {
+      position: absolute;
+      top: 42%;
+      left: 0;
+      width: 100%;
+      border-top: 6px solid #19a7ff;
+      box-shadow: 0 0 12px rgba(0, 132, 255, 0.9);
+    }
+
+    #waterArea {
+      position: absolute;
+      top: 42%;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: rgba(0, 128, 255, 0.22);
+    }
+
+    #notice {
+      position: absolute;
+      right: 12px;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 12px;
+      padding: 10px;
+      border-radius: 10px;
+      color: white;
+      background: rgba(0, 0, 0, 0.68);
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    #errorMessage {
+      margin-top: 18px;
+      color: #ffd2d2;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+
+<body>
+  <video id="camera" autoplay playsinline muted></video>
+
+  <main id="startScreen">
+    <h1>浸水深AR体験版</h1>
+    <p>
+      スマートフォンのカメラ映像に、仮の浸水深を重ねて表示します。
+      この画面の表示は実際の浸水予測ではありません。
+    </p>
+
+    <button id="startButton" type="button">
+      カメラを開始
+    </button>
+
+    <div id="errorMessage"></div>
+  </main>
+
+  <section id="overlay">
+    <div id="demoLabel">デモ表示・実際の予測値ではありません</div>
+    <div id="depthLabel">想定浸水深 2.0m</div>
+    <div id="waterLine"></div>
+    <div id="waterArea"></div>
+    <div id="notice">
+      この水位線は画面上の演出です。現実空間の高さを測定したものではありません。
+    </div>
+  </section>
+
+  <script>
+    const startButton = document.getElementById("startButton");
+    const startScreen = document.getElementById("startScreen");
+    const camera = document.getElementById("camera");
+    const overlay = document.getElementById("overlay");
+    const errorMessage = document.getElementById("errorMessage");
+
+    startButton.addEventListener("click", async () => {
+      errorMessage.textContent = "";
+      startButton.disabled = true;
+      startButton.textContent = "起動しています…";
+
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("このブラウザはカメラ表示に対応していません。");
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" }
+          }
+        });
+
+        camera.srcObject = stream;
+        camera.style.display = "block";
+        overlay.style.display = "block";
+        startScreen.style.display = "none";
+      } catch (error) {
+        console.error(error);
+        startButton.disabled = false;
+        startButton.textContent = "もう一度試す";
+        errorMessage.textContent =
+          "カメラを開始できませんでした。Safariのカメラ権限を確認してください。";
+      }
+    });
+  </script>
+</body>
+</html>
